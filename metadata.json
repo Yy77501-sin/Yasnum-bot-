@@ -1,0 +1,6 @@
+{
+  "name": "بوت الأرقام الوهمية للتيليجرام",
+  "description": "منصة شاملة لملفات وكود بوت تيليجرام لطلب وشراء الأرقام الوهمية والمؤقتة وتفعيل الرسائل النصية، مع محاكي البوت ولوحة تحكم وتصدير الأكواد.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
