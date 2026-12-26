@@ -18,6 +18,7 @@ import logging
 import os
 import sqlite3
 import aiohttp
+from aiohttp import web
 from typing import Optional, Dict, Any
 from datetime import datetime, timedelta
 
@@ -576,8 +577,25 @@ async def cb_admin_panel(call: CallbackQuery):
     )
     await call.message.edit_text(text, parse_mode="HTML", reply_markup=builder.as_markup())
 
+# خادم ويب خفيف لفتح المنفذ على استضافة Render المجانية
+async def start_health_server():
+    port = int(os.getenv("PORT", "10000"))
+    app = web.Application()
+
+    async def handle_health(_request):
+        return web.Response(text="Bot is running")
+
+    app.router.add_get("/", handle_health)
+    app.router.add_get("/health", handle_health)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "0.0.0.0", port)
+    await site.start()
+    logger.info(f"Health server listening on port {port}")
+
 # تشغيل البوت
 async def main():
+    await start_health_server()
     logger.info("Bot starting polling...")
     await bot.delete_webhook(drop_pending_updates=True)
     await dp.start_polling(bot)
