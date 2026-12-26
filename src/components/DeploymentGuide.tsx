@@ -153,21 +153,95 @@ python bot.py`}
             <div className="border-b border-slate-800 pb-3">
               <h3 className="text-base font-bold text-white flex items-center gap-2">
                 <Cloud className="w-5 h-5 text-blue-400" />
-                <span>النشر السحابي المجاني (Render / Railway / Koyeb)</span>
+                <span>إعدادات النشر الصحيحة على Render.com</span>
               </h3>
               <p className="text-xs text-slate-400 mt-1">
-                استخدم ملف الـ Dockerfile المرفق لرفع البوت على أي منصة سحابية تدعم دوكر مجاناً.
+                اختر ماذا تريد تشغيله على Render وانسخ الأوامر كما هي في صفحة Settings:
               </p>
             </div>
 
-            <div className="space-y-3 text-xs text-slate-300">
-              <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 space-y-1">
-                <span className="font-bold text-white block">الخطوات:</span>
-                <p>1. قم برفع مجلد الملفات إلى حسابك على GitHub في مستودع جديد (New Repository).</p>
-                <p>2. سجل دخولك على موقع <a href="https://render.com" target="_blank" rel="noreferrer" className="text-cyan-400 underline">Render.com</a> أو <a href="https://railway.app" target="_blank" rel="noreferrer" className="text-cyan-400 underline">Railway.app</a>.</p>
-                <p>3. اختر <strong>New Background Worker</strong> واربط مستودعك من GitHub.</p>
-                <p>4. في خانة <strong>Environment Variables</strong> أضف: <code className="text-amber-300">BOT_TOKEN</code> و <code className="text-amber-300">SMS_API_KEY</code> و <code className="text-amber-300">ADMIN_ID</code>.</p>
-                <p>5. اضغط Deploy وسيبدأ البوت بالعمل فوراً في السحابة على مدار 24 ساعة!</p>
+            <div className="space-y-4 text-xs text-slate-300">
+              <div className="p-4 bg-slate-950 rounded-xl border border-slate-800 space-y-3">
+                <span className="font-bold text-white text-sm block">
+                  1. لتشغيل هذه الواجهة (Web Service)
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <span className="text-slate-400 block">Build Command:</span>
+                    <div className="flex items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 font-mono text-emerald-400">
+                      <span dir="ltr">npm install && npm run build</span>
+                      <button
+                        type="button"
+                        onClick={() => copySnippet('npm install && npm run build')}
+                        className="text-slate-400 hover:text-white shrink-0"
+                        title="نسخ"
+                      >
+                        {copiedCode === 'npm install && npm run build' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <span className="text-slate-400 block">Start Command:</span>
+                    <div className="flex items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 font-mono text-emerald-400">
+                      <span dir="ltr">npm start</span>
+                      <button
+                        type="button"
+                        onClick={() => copySnippet('npm start')}
+                        className="text-slate-400 hover:text-white shrink-0"
+                        title="نسخ"
+                      >
+                        {copiedCode === 'npm start' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <p className="text-slate-400">
+                  اترك خانة <strong className="text-slate-200">Pre-Deploy Command</strong> فارغة.
+                </p>
+              </div>
+
+              <div className="p-4 bg-slate-950 rounded-xl border border-slate-800 space-y-3">
+                <span className="font-bold text-white text-sm block">
+                  2. لتشغيل بوت التيليجرام الفعلي (bot.py) — Background Worker
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <span className="text-slate-400 block">Build Command:</span>
+                    <div className="flex items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 font-mono text-amber-300">
+                      <span dir="ltr">pip install -r requirements.txt</span>
+                      <button
+                        type="button"
+                        onClick={() => copySnippet('pip install -r requirements.txt')}
+                        className="text-slate-400 hover:text-white shrink-0"
+                        title="نسخ"
+                      >
+                        {copiedCode === 'pip install -r requirements.txt' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <span className="text-slate-400 block">Start Command:</span>
+                    <div className="flex items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 font-mono text-amber-300">
+                      <span dir="ltr">python3 bot.py</span>
+                      <button
+                        type="button"
+                        onClick={() => copySnippet('python3 bot.py')}
+                        className="text-slate-400 hover:text-white shrink-0"
+                        title="نسخ"
+                      >
+                        {copiedCode === 'python3 bot.py' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <p className="text-slate-300">
+                  ثم افتح تبويب <strong className="text-cyan-300">Environment</strong> من القائمة الجانبية في Render وأضف المفاتيح:
+                  <code className="mx-1 text-amber-300">BOT_TOKEN</code>
+                  و
+                  <code className="mx-1 text-amber-300">SMS_API_KEY</code>
+                  و
+                  <code className="mx-1 text-amber-300">ADMIN_ID</code>.
+                </p>
               </div>
             </div>
           </div>
