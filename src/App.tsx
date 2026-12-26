@@ -1,134 +1,200 @@
-import React, { useState } from 'react';
-import { Header } from './components/Header';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Download } from 'lucide-react';
+import { Header, AppTab } from './components/Header';
 import { BotSimulator } from './components/BotSimulator';
 import { CodeViewer } from './components/CodeViewer';
 import { BotConfigurator } from './components/BotConfigurator';
 import { DeploymentGuide } from './components/DeploymentGuide';
 import { AdminDashboard } from './components/AdminDashboard';
-import { BotConfig } from './types';
-import { 
-  Bot, Code2, Smartphone, Sliders, BookOpen, ShieldCheck, 
-  Download, Sparkles, CheckCircle2, Globe, Heart
-} from 'lucide-react';
+import { ActiveVirtualNumber, BotConfig, OrderRecord } from './types';
 import { downloadBotZip } from './utils/zipGenerator';
 
-export default function App() {
-  const [activeTab, setActiveTab] = useState<'simulator' | 'code' | 'config' | 'guide' | 'admin'>('simulator');
-  const [config, setConfig] = useState<BotConfig>({
-    botToken: '7123456789:AAHxxxxxxxxxxxxxxxxxxxxxxxxx',
-    adminId: '987654321',
-    provider: 'sms_activate',
-    providerApiKey: '98a7b6c5d4e3f210987654321fedcba0',
-    profitMarginPercent: 30,
-    fixedMarginUsd: 0.05,
-    currency: '$',
-    usdToLocalRate: 1,
-    defaultCountry: 'us',
-    channelUsername: '@VirtualNumsNews',
-    supportUsername: '@VirtualNumsSupport',
-    minimumDeposit: 1.0,
-    enableReferrals: true,
-    referralBonus: 10,
-  });
+const STORAGE_KEY_CONFIG = 'vn_bot_config_v1';
+const STORAGE_KEY_BALANCE = 'vn_bot_balance_v1';
+const STORAGE_KEY_ORDERS = 'vn_bot_orders_v1';
 
+const DEFAULT_CONFIG: BotConfig = {
+  botToken: '7123456789:AAHxxxxxxxxxxxxxxxxxxxxxxxxx',
+  adminId: '987654321',
+  provider: 'sms_activate',
+  providerApiKey: '98a7b6c5d4e3f210987654321fedcba0',
+  profitMarginPercent: 30,
+  fixedMarginUsd: 0.05,
+  currency: '$',
+  usdToLocalRate: 1,
+  defaultCountry: 'us',
+  channelUsername: '@VirtualNumsNews',
+  supportUsername: '@VirtualNumsSupport',
+  minimumDeposit: 1.0,
+  enableReferrals: true,
+  referralBonus: 10,
+};
+
+function readStorage<T>(key: string, fallback: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState<AppTab>('simulator');
+  const [isBotRunning, setIsBotRunning] = useState<boolean>(true);
+  const [config, setConfig] = useState<BotConfig>(() =>
+    readStorage<BotConfig>(STORAGE_KEY_CONFIG, DEFAULT_CONFIG)
+  );
+  const [userBalance, setUserBalance] = useState<number>(() =>
+    readStorage<number>(STORAGE_KEY_BALANCE, 5.0)
+  );
+  const [orders, setOrders] = useState<OrderRecord[]>(() =>
+    readStorage<OrderRecord[]>(STORAGE_KEY_ORDERS, [])
+  );
+  const [activeNumber, setActiveNumber] = useState<ActiveVirtualNumber | null>(null);
+  const [lastBroadcast, setLastBroadcast] = useState<{ id: number; text: string } | null>(
+    null
+  );
   const [downloadingZip, setDownloadingZip] = useState(false);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(config));
+    } catch {}
+  }, [config]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_BALANCE, JSON.stringify(userBalance));
+    } catch {}
+  }, [userBalance]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_ORDERS, JSON.stringify(orders));
+    } catch {}
+  }, [orders]);
+
+  const handleAdjustBalance = useCallback((delta: number) => {
+    setUserBalance((prev) => Math.max(0, Math.round((prev + delta) * 100) / 100));
+  }, []);
+
+  const handleCreateOrder = useCallback((order: ActiveVirtualNumber) => {
+    setActiveNumber(order);
+    const record: OrderRecord = {
+      id: order.orderId,
+      phoneNumber: order.phoneNumber,
+      countryName: order.country.nameAr,
+      countryFlag: order.country.flag,
+      serviceName: order.service.nameAr,
+      cost: order.cost,
+      status: order.status,
+      smsCode: order.smsCode,
+      createdAt: order.createdAt,
+    };
+    setOrders((prev) => [record, ...prev]);
+  }, []);
+
+  const handleUpdateActiveOrder = useCallback(
+    (
+      updater: (prev: ActiveVirtualNumber | null) => ActiveVirtualNumber | null,
+      orderStatus?: OrderRecord['status'],
+      smsCode?: string | null
+    ) => {
+      setActiveNumber((prev) => {
+        const next = updater(prev);
+        if (prev && orderStatus) {
+          setOrders((list) =>
+            list.map((o) =>
+              o.id === prev.orderId
+                ? {
+                    ...o,
+                    status: orderStatus,
+                    smsCode: smsCode !== undefined ? smsCode : o.smsCode,
+                  }
+                : o
+            )
+          );
+        }
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleBroadcast = useCallback((text: string) => {
+    setLastBroadcast({ id: Date.now(), text });
+  }, []);
 
   const handleQuickDownload = async () => {
     setDownloadingZip(true);
     try {
       await downloadBotZip(config);
     } finally {
-      setTimeout(() => setDownloadingZip(false), 800);
+      window.setTimeout(() => setDownloadingZip(false), 600);
     }
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-['Cairo',sans-serif]">
-      {/* Top Header */}
+    <div className="min-h-screen bg-[#090d16] text-slate-100 flex flex-col">
       <Header activeTab={activeTab} setActiveTab={setActiveTab} config={config} />
 
-      {/* Hero Quick Banner */}
-      <div className="bg-gradient-to-b from-cyan-950/30 to-transparent border-b border-slate-900/60 py-4 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3 text-xs sm:text-sm">
-          <div className="flex items-center gap-2 text-slate-300">
-            <span className="flex h-2 w-2 relative">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500"></span>
-            </span>
-            <span>
-              جميع ملفات البوت جاهزة للتحميل والتشغيل الفوري بلغة <strong>Python (Aiogram 3)</strong> و <strong>Node.js (Telegraf)</strong> مع دعم كامل لمزودات SMS-Activate و 5SIM.
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setActiveTab('code')}
-              className="text-cyan-400 hover:text-cyan-300 font-semibold flex items-center gap-1 hover:underline text-xs"
-            >
-              <Code2 className="w-3.5 h-3.5" />
-              <span>استعراض الأكواد المصدرية</span>
-            </button>
-            <span className="text-slate-600">|</span>
-            <button
-              onClick={() => setActiveTab('guide')}
-              className="text-emerald-400 hover:text-emerald-300 font-semibold flex items-center gap-1 hover:underline text-xs"
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>دليل التثبيت السريع</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Main App Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {activeTab === 'simulator' && (
-          <BotSimulator 
-            config={config} 
-            onOpenConfig={() => setActiveTab('config')} 
+          <BotSimulator
+            config={config}
+            isBotRunning={isBotRunning}
+            onToggleBot={setIsBotRunning}
+            userBalance={userBalance}
+            onAdjustBalance={handleAdjustBalance}
+            activeNumber={activeNumber}
+            orders={orders}
+            onCreateOrder={handleCreateOrder}
+            onUpdateActiveOrder={handleUpdateActiveOrder}
+            onOpenConfig={() => setActiveTab('config')}
+            lastBroadcast={lastBroadcast}
           />
         )}
 
-        {activeTab === 'code' && (
-          <CodeViewer config={config} />
-        )}
+        {activeTab === 'code' && <CodeViewer config={config} />}
 
         {activeTab === 'config' && (
-          <BotConfigurator 
-            config={config} 
-            setConfig={setConfig} 
-            onGoToSimulator={() => setActiveTab('simulator')} 
+          <BotConfigurator
+            config={config}
+            setConfig={setConfig}
+            onGoToSimulator={() => setActiveTab('simulator')}
           />
         )}
 
-        {activeTab === 'guide' && (
-          <DeploymentGuide />
-        )}
+        {activeTab === 'guide' && <DeploymentGuide />}
 
         {activeTab === 'admin' && (
-          <AdminDashboard config={config} />
+          <AdminDashboard
+            config={config}
+            isBotRunning={isBotRunning}
+            onToggleBot={setIsBotRunning}
+            userBalance={userBalance}
+            orders={orders}
+            onAdjustBalance={handleAdjustBalance}
+            onBroadcast={handleBroadcast}
+            onGoToSimulator={() => setActiveTab('simulator')}
+          />
         )}
       </main>
 
-      {/* Footer */}
-      <footer className="mt-auto border-t border-slate-900 bg-slate-950 py-6 text-center text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Bot className="w-4 h-4 text-cyan-400" />
-            <span className="text-slate-400 font-semibold">منصة ملفات وكود بوت الأرقام الوهمية للتيليجرام</span>
-          </div>
-          <p className="text-slate-500">
-            ملفات مفتوحة المصدر بالكامل وجاهزة للنشر والتعديل التجاري.
-          </p>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={handleQuickDownload}
-              className="text-emerald-400 hover:text-emerald-300 font-bold transition flex items-center gap-1"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>تحميل الحزمة الكاملة (ZIP)</span>
-            </button>
-          </div>
+      <footer className="mt-auto border-t border-slate-800/80 bg-[#090d16] py-5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+          <span>بوت الأرقام الوهمية للتيليجرام · جاهز للتعديل والتطوير</span>
+          <button
+            type="button"
+            onClick={handleQuickDownload}
+            disabled={downloadingZip}
+            className="inline-flex items-center gap-1.5 text-cyan-400 hover:text-cyan-300 font-semibold transition-colors disabled:opacity-50"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{downloadingZip ? 'جاري التحضير...' : 'تحميل الحزمة (ZIP)'}</span>
+          </button>
         </div>
       </footer>
     </div>

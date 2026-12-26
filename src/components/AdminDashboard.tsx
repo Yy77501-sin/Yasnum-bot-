@@ -1,235 +1,338 @@
-import React, { useState } from 'react';
-import { 
-  ShieldCheck, Users, DollarSign, Smartphone, TrendingUp, 
-  Send, Plus, Search, CheckCircle2, AlertCircle, Sparkles, Filter
+import React, { useState, useMemo } from 'react';
+import {
+  Send,
+  Plus,
+  CheckCircle2,
+  Power,
+  Smartphone,
 } from 'lucide-react';
-import { BotConfig } from '../types';
+import { BotConfig, OrderRecord } from '../types';
 
 interface AdminDashboardProps {
   config: BotConfig;
+  isBotRunning: boolean;
+  onToggleBot: (running: boolean) => void;
+  userBalance: number;
+  orders: OrderRecord[];
+  onAdjustBalance: (delta: number) => void;
+  onBroadcast: (message: string) => void;
+  onGoToSimulator: () => void;
 }
 
-export const AdminDashboard: React.FC<AdminDashboardProps> = ({ config }) => {
+type StatusFilter = 'all' | 'completed' | 'waiting' | 'cancelled';
+
+export const AdminDashboard: React.FC<AdminDashboardProps> = ({
+  config,
+  isBotRunning,
+  onToggleBot,
+  userBalance,
+  orders,
+  onAdjustBalance,
+  onBroadcast,
+  onGoToSimulator,
+}) => {
   const [broadcastText, setBroadcastText] = useState('');
-  const [broadcastSent, setBroadcastSent] = useState(false);
-  const [targetUserId, setTargetUserId] = useState('');
-  const [amountToAdd, setAmountToAdd] = useState('');
-  const [balanceAddedSuccess, setBalanceAddedSuccess] = useState<string | null>(null);
+  const [broadcastNotice, setBroadcastNotice] = useState<string | null>(null);
+  const [targetUserId, setTargetUserId] = useState(config.adminId || '987654321');
+  const [amountToAdd, setAmountToAdd] = useState('5');
+  const [balanceNotice, setBalanceNotice] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
-  const stats = [
-    { title: 'إجمالي مستخدمي البوت', value: '1,420', change: '+18% هذا الأسبوع', icon: Users, color: 'text-cyan-400', bg: 'bg-cyan-500/10' },
-    { title: 'الأرقام المفعلة بنجاح', value: '3,890', change: '+240 اليوم', icon: Smartphone, color: 'text-emerald-400', bg: 'bg-emerald-500/10' },
-    { title: 'إجمالي إيرادات المبيعات', value: '$2,145.50', change: 'صافي الربح: $643.65', icon: DollarSign, color: 'text-amber-400', bg: 'bg-amber-500/10' },
-    { title: 'رصيد حساب المزود (API)', value: '$48.20', change: 'يكفي لحوالي 150 رقم', icon: TrendingUp, color: 'text-purple-400', bg: 'bg-purple-500/10' },
-  ];
+  const completedOrders = useMemo(
+    () => orders.filter((o) => o.status === 'SMS_RECEIVED' || o.status === 'COMPLETED'),
+    [orders]
+  );
 
-  const recentOrders = [
-    { id: '#ORD-9821', phone: '+1 (415) 892-4912', country: '🇺🇸 الولايات المتحدة', service: 'WhatsApp', price: '$0.47', status: 'COMPLETED', time: 'منذ 3 دقائق' },
-    { id: '#ORD-9820', phone: '+44 7911 123456', country: '🇬🇧 بريطانيا', service: 'Telegram', price: '$0.60', status: 'COMPLETED', time: 'منذ 12 دقيقة' },
-    { id: '#ORD-9819', phone: '+20 102 345 6789', country: '🇪🇬 مصر', service: 'Google / Gmail', price: '$0.35', status: 'COMPLETED', time: 'منذ 25 دقيقة' },
-    { id: '#ORD-9818', phone: '+7 900 123-45-67', country: '🇷🇺 روسيا', service: 'OpenAI ChatGPT', price: '$0.55', status: 'CANCELLED', time: 'منذ 40 دقيقة' },
-    { id: '#ORD-9817', phone: '+966 50 123 4567', country: '🇸🇦 السعودية', service: 'WhatsApp', price: '$0.50', status: 'COMPLETED', time: 'منذ ساعة' },
-  ];
+  const totalRevenue = useMemo(
+    () => completedOrders.reduce((sum, o) => sum + o.cost, 0),
+    [completedOrders]
+  );
+
+  const waitingCount = useMemo(
+    () => orders.filter((o) => o.status === 'WAITING_SMS').length,
+    [orders]
+  );
+
+  const filteredOrders = useMemo(() => {
+    if (statusFilter === 'completed') {
+      return orders.filter((o) => o.status === 'SMS_RECEIVED' || o.status === 'COMPLETED');
+    }
+    if (statusFilter === 'waiting') {
+      return orders.filter((o) => o.status === 'WAITING_SMS');
+    }
+    if (statusFilter === 'cancelled') {
+      return orders.filter((o) => o.status === 'CANCELLED' || o.status === 'EXPIRED');
+    }
+    return orders;
+  }, [orders, statusFilter]);
 
   const handleSendBroadcast = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!broadcastText.trim()) return;
-    setBroadcastSent(true);
-    setTimeout(() => {
-      setBroadcastSent(false);
-      setBroadcastText('');
-    }, 2500);
+    const text = broadcastText.trim();
+    if (!text) return;
+    onBroadcast(text);
+    setBroadcastNotice('تم إرسال الرسالة الإذاعية إلى واجهة البوت.');
+    setBroadcastText('');
+    window.setTimeout(() => setBroadcastNotice(null), 3000);
   };
 
   const handleAddBalance = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!targetUserId || !amountToAdd) return;
-    setBalanceAddedSuccess(`تم شحن ${amountToAdd} ${config.currency} للمستخدم ID: ${targetUserId} بنجاح!`);
-    setTimeout(() => {
-      setBalanceAddedSuccess(null);
-      setTargetUserId('');
-      setAmountToAdd('');
-    }, 3000);
+    const amt = parseFloat(amountToAdd);
+    if (!targetUserId.trim() || Number.isNaN(amt) || amt === 0) return;
+    onAdjustBalance(amt);
+    setBalanceNotice(
+      `تمت إضافة ${amt.toFixed(2)} ${config.currency} للمعرف ${targetUserId.trim()}.`
+    );
+    window.setTimeout(() => setBalanceNotice(null), 3000);
+  };
+
+  const statusLabel = (status: OrderRecord['status']) => {
+    if (status === 'SMS_RECEIVED' || status === 'COMPLETED') {
+      return <span className="text-emerald-400 font-semibold">مكتمل</span>;
+    }
+    if (status === 'WAITING_SMS') {
+      return <span className="text-amber-400 font-semibold">بانتظار الكود</span>;
+    }
+    if (status === 'EXPIRED') {
+      return <span className="text-slate-400">منتهي</span>;
+    }
+    return <span className="text-rose-400">ملغي</span>;
   };
 
   return (
     <div className="space-y-6">
-      {/* Top Banner */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-[#111827] border border-slate-800 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-cyan-400" />
-            <h2 className="text-lg font-bold text-white">لوحة تحكم وإحصائيات الأدمن</h2>
-          </div>
+          <h2 className="text-lg font-bold text-white">لوحة إدارة البوت</h2>
           <p className="text-xs text-slate-400 mt-1">
-            إدارة مستخدمي البوت، الإذاعة الجماعية، مراقبة المبيعات وتدفق أرباح الأرقام.
+            متصلة مباشرة بواجهة البوت: أي شحن رصيد أو إذاعة أو طلب رقم ينعكس فوراً.
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() => onToggleBot(!isBotRunning)}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+            isBotRunning
+              ? 'bg-rose-600/20 text-rose-300 border border-rose-500/40 hover:bg-rose-600/30'
+              : 'bg-emerald-600 text-white hover:bg-emerald-500'
+          }`}
+        >
+          <Power className="w-4 h-4" />
+          <span>{isBotRunning ? 'إيقاف البوت' : 'تشغيل البوت'}</span>
+        </button>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((item, idx) => {
-          const Icon = item.icon;
-          return (
-            <div key={idx} className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-400">{item.title}</span>
-                <div className={`p-2 rounded-xl ${item.bg}`}>
-                  <Icon className={`w-4 h-4 ${item.color}`} />
-                </div>
-              </div>
-              <div className="mt-3">
-                <span className="text-xl font-bold text-white font-mono">{item.value}</span>
-                <span className="text-[11px] text-slate-400 block mt-0.5">{item.change}</span>
-              </div>
+      {/* Live Metrics */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-[#111827] border border-slate-800 rounded-xl p-4">
+          <span className="text-xs text-slate-400 block">حالة البوت</span>
+          <span
+            className={`text-xl font-bold mt-2 block ${
+              isBotRunning ? 'text-emerald-400' : 'text-rose-400'
+            }`}
+          >
+            {isBotRunning ? 'يعمل الآن' : 'متوقف'}
+          </span>
+        </div>
+
+        <div className="bg-[#111827] border border-slate-800 rounded-xl p-4">
+          <span className="text-xs text-slate-400 block">رصيد الحساب النشط</span>
+          <span className="text-xl font-bold text-white font-mono tabular-nums mt-2 block">
+            {userBalance.toFixed(2)} {config.currency}
+          </span>
+        </div>
+
+        <div className="bg-[#111827] border border-slate-800 rounded-xl p-4">
+          <span className="text-xs text-slate-400 block">الطلبات المكتملة / الكل</span>
+          <span className="text-xl font-bold text-white font-mono tabular-nums mt-2 block">
+            {completedOrders.length} / {orders.length}
+          </span>
+          {waitingCount > 0 && (
+            <span className="text-[11px] text-amber-400 block mt-1">
+              {waitingCount} بانتظار الكود
+            </span>
+          )}
+        </div>
+
+        <div className="bg-[#111827] border border-slate-800 rounded-xl p-4">
+          <span className="text-xs text-slate-400 block">إجمالي المبيعات</span>
+          <span className="text-xl font-bold text-emerald-400 font-mono tabular-nums mt-2 block">
+            {totalRevenue.toFixed(2)} {config.currency}
+          </span>
+        </div>
+      </div>
+
+      {/* Controls */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <form
+          onSubmit={handleSendBroadcast}
+          className="bg-[#111827] border border-slate-800 rounded-xl p-5 space-y-4"
+        >
+          <h3 className="text-sm font-bold text-white">إذاعة رسالة إلى المحادثة</h3>
+          <textarea
+            rows={4}
+            value={broadcastText}
+            onChange={(e) => setBroadcastText(e.target.value)}
+            placeholder="اكتب الرسالة التي تريد إرسالها للمستخدمين..."
+            className="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+          />
+          {broadcastNotice && (
+            <div className="text-xs text-emerald-400 flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{broadcastNotice}</span>
             </div>
-          );
-        })}
-      </div>
+          )}
+          <button
+            type="submit"
+            disabled={!broadcastText.trim()}
+            className="w-full py-2.5 px-4 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition-colors disabled:opacity-40 inline-flex items-center justify-center gap-2"
+          >
+            <Send className="w-4 h-4 rotate-180" />
+            <span>إرسال الإذاعة</span>
+          </button>
+        </form>
 
-      {/* Admin Action Tools */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Broadcast Sender */}
-        <div className="lg:col-span-6 bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
-          <div className="flex items-center gap-2 pb-3 border-b border-slate-800 text-sm font-bold text-white">
-            <Send className="w-4 h-4 text-cyan-400" />
-            <span>📢 إذاعة رسالة لجميع مستخدمي البوت (Broadcast)</span>
-          </div>
-
-          <form onSubmit={handleSendBroadcast} className="space-y-3">
-            <p className="text-xs text-slate-400">
-              أرسل إشعاراً أو عرضاً ترويجياً أو تنبيهاً لجميع أعضاء البوت (يدعم نصوص وتنسيقات HTML / Markdown):
-            </p>
-            <textarea
-              rows={4}
-              value={broadcastText}
-              onChange={(e) => setBroadcastText(e.target.value)}
-              placeholder="اكتب نص الإذاعة هنا... مثال: 🎉 تخفيض 30% على أرقام الواتساب وتيليجرام لفترة محدودة!"
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs sm:text-sm text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500"
+        <form
+          onSubmit={handleAddBalance}
+          className="bg-[#111827] border border-slate-800 rounded-xl p-5 space-y-4"
+        >
+          <h3 className="text-sm font-bold text-white">شحن رصيد يدوي</h3>
+          <div>
+            <label className="block text-xs text-slate-300 mb-1.5">
+              معرف المستخدم (User ID)
+            </label>
+            <input
+              type="text"
+              value={targetUserId}
+              onChange={(e) => setTargetUserId(e.target.value)}
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-white font-mono focus:outline-none focus:border-cyan-500"
             />
+          </div>
+          <div>
+            <label className="block text-xs text-slate-300 mb-1.5">
+              المبلغ ({config.currency})
+            </label>
+            <input
+              type="number"
+              step="0.5"
+              value={amountToAdd}
+              onChange={(e) => setAmountToAdd(e.target.value)}
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2 text-sm text-white font-mono focus:outline-none focus:border-cyan-500"
+            />
+          </div>
+          {balanceNotice && (
+            <div className="text-xs text-emerald-400 flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{balanceNotice}</span>
+            </div>
+          )}
+          <button
+            type="submit"
+            disabled={!targetUserId.trim() || !amountToAdd}
+            className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors disabled:opacity-40 inline-flex items-center justify-center gap-2"
+          >
+            <Plus className="w-4 h-4" />
+            <span>إضافة الرصيد</span>
+          </button>
+        </form>
+      </div>
 
-            {broadcastSent && (
-              <div className="p-3 bg-emerald-950/60 border border-emerald-500/30 rounded-xl text-xs text-emerald-300 flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4" />
-                <span>تم إرسال الإذاعة بنجاح إلى 1,420 مستخدم! 🚀</span>
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={!broadcastText.trim() || broadcastSent}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-xs font-bold shadow-lg shadow-cyan-500/20 disabled:opacity-40 transition active:scale-95 flex items-center justify-center gap-2"
-            >
-              <Send className="w-4 h-4 rotate-180" />
-              <span>{broadcastSent ? 'تم الإرسال...' : 'إرسال الإذاعة لجميع الأعضاء'}</span>
-            </button>
-          </form>
+      {/* Orders Table */}
+      <section className="bg-[#111827] border border-slate-800 rounded-xl p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h3 className="text-sm font-bold text-white">سجل الطلبات</h3>
+          <div className="flex items-center gap-1 p-1 bg-slate-950 rounded-lg border border-slate-800 overflow-x-auto">
+            {(
+              [
+                { id: 'all', label: 'الكل' },
+                { id: 'completed', label: 'مكتمل' },
+                { id: 'waiting', label: 'بانتظار الكود' },
+                { id: 'cancelled', label: 'ملغي' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setStatusFilter(tab.id)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                  statusFilter === tab.id
+                    ? 'bg-slate-800 text-white'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Balance Top-up for User */}
-        <div className="lg:col-span-6 bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
-          <div className="flex items-center gap-2 pb-3 border-b border-slate-800 text-sm font-bold text-white">
-            <Plus className="w-4 h-4 text-emerald-400" />
-            <span>➕ شحن رصيد يدوي لمستخدم (بالـ ID)</span>
-          </div>
-
-          <form onSubmit={handleAddBalance} className="space-y-3">
-            <p className="text-xs text-slate-400">
-              قم بإضافة رصيد فوري لأي مستخدم بعد استلام تحويل كرت شحن أو حوالة بنكية:
+        {filteredOrders.length === 0 ? (
+          <div className="py-10 text-center space-y-3 border-t border-slate-800">
+            <Smartphone className="w-7 h-7 text-slate-600 mx-auto" />
+            <p className="text-sm text-slate-300 font-medium">لا توجد طلبات مسجلة بعد</p>
+            <p className="text-xs text-slate-500">
+              انتقل إلى واجهة البوت واطلب أول رقم لتظهر العملية هنا مباشرة.
             </p>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
-                معرف المستخدم (Telegram User ID):
-              </label>
-              <input
-                type="text"
-                value={targetUserId}
-                onChange={(e) => setTargetUserId(e.target.value)}
-                placeholder="مثال: 987654321"
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white font-mono focus:outline-none focus:border-cyan-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
-                المبلغ المراد إضافته ({config.currency}):
-              </label>
-              <input
-                type="number"
-                step="0.5"
-                value={amountToAdd}
-                onChange={(e) => setAmountToAdd(e.target.value)}
-                placeholder="مثال: 10"
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white font-mono focus:outline-none focus:border-cyan-500"
-              />
-            </div>
-
-            {balanceAddedSuccess && (
-              <div className="p-3 bg-emerald-950/60 border border-emerald-500/30 rounded-xl text-xs text-emerald-300 flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4" />
-                <span>{balanceAddedSuccess}</span>
-              </div>
-            )}
-
             <button
-              type="submit"
-              disabled={!targetUserId || !amountToAdd}
-              className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg shadow-emerald-500/20 disabled:opacity-40 transition active:scale-95 flex items-center justify-center gap-2"
+              type="button"
+              onClick={onGoToSimulator}
+              className="inline-flex items-center px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition-colors"
             >
-              <Plus className="w-4 h-4" />
-              <span>إضافة الرصيد للمستخدم</span>
+              فتح واجهة البوت
             </button>
-          </form>
-        </div>
-      </div>
-
-      {/* Recent Orders Table */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-          <div className="flex items-center gap-2">
-            <Smartphone className="w-4 h-4 text-cyan-400" />
-            <h3 className="font-bold text-white text-sm">سجل آخر عمليات طلب الأرقام في البوت</h3>
           </div>
-          <span className="text-xs text-slate-400 font-mono">Real-time Stream</span>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-right text-xs">
-            <thead>
-              <tr className="text-slate-400 border-b border-slate-800">
-                <th className="py-2.5 px-3">رقم الطلب</th>
-                <th className="py-2.5 px-3">الرقم المخصص</th>
-                <th className="py-2.5 px-3">الدولة</th>
-                <th className="py-2.5 px-3">الخدمة</th>
-                <th className="py-2.5 px-3">السعر</th>
-                <th className="py-2.5 px-3">الحالة</th>
-                <th className="py-2.5 px-3">الوقت</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/60 font-mono text-slate-300">
-              {recentOrders.map((ord) => (
-                <tr key={ord.id} className="hover:bg-slate-950/40 transition">
-                  <td className="py-3 px-3 text-cyan-400 font-semibold">{ord.id}</td>
-                  <td className="py-3 px-3 text-white font-bold">{ord.phone}</td>
-                  <td className="py-3 px-3 font-sans">{ord.country}</td>
-                  <td className="py-3 px-3 font-sans">{ord.service}</td>
-                  <td className="py-3 px-3 text-emerald-400 font-bold">{ord.price}</td>
-                  <td className="py-3 px-3">
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-sans font-semibold ${
-                      ord.status === 'COMPLETED' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                    }`}>
-                      {ord.status === 'COMPLETED' ? 'مكتمل ✅' : 'ملغي ❌'}
-                    </span>
-                  </td>
-                  <td className="py-3 px-3 text-slate-400 font-sans">{ord.time}</td>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-right text-xs">
+              <thead>
+                <tr className="text-slate-400 border-b border-slate-800">
+                  <th className="py-2.5 px-3 font-semibold">رقم الطلب</th>
+                  <th className="py-2.5 px-3 font-semibold">الرقم</th>
+                  <th className="py-2.5 px-3 font-semibold">الدولة</th>
+                  <th className="py-2.5 px-3 font-semibold">الخدمة</th>
+                  <th className="py-2.5 px-3 font-semibold">الكود</th>
+                  <th className="py-2.5 px-3 font-semibold">السعر</th>
+                  <th className="py-2.5 px-3 font-semibold">الحالة</th>
+                  <th className="py-2.5 px-3 font-semibold">الوقت</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+              </thead>
+              <tbody className="divide-y divide-slate-800/70">
+                {filteredOrders.map((ord) => (
+                  <tr key={ord.id} className="hover:bg-slate-900/50 transition-colors">
+                    <td className="py-3 px-3 font-mono tabular-nums text-cyan-400">
+                      #{ord.id}
+                    </td>
+                    <td className="py-3 px-3 font-mono tabular-nums text-white" dir="ltr">
+                      {ord.phoneNumber}
+                    </td>
+                    <td className="py-3 px-3 text-slate-200 whitespace-nowrap">
+                      {ord.countryFlag} {ord.countryName}
+                    </td>
+                    <td className="py-3 px-3 text-slate-200 whitespace-nowrap">
+                      {ord.serviceName}
+                    </td>
+                    <td className="py-3 px-3 font-mono tabular-nums text-emerald-400">
+                      {ord.smsCode || '—'}
+                    </td>
+                    <td className="py-3 px-3 font-mono tabular-nums text-slate-200 whitespace-nowrap">
+                      {ord.cost.toFixed(2)} {config.currency}
+                    </td>
+                    <td className="py-3 px-3 whitespace-nowrap">{statusLabel(ord.status)}</td>
+                    <td className="py-3 px-3 text-slate-400 tabular-nums whitespace-nowrap">
+                      {new Date(ord.createdAt).toLocaleTimeString('ar-EG', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 };

@@ -87,3 +87,16 @@ export interface CodeFile {
   description: string;
   content: (config: BotConfig) => string;
 }
+
+export interface OrderRecord {
+  id: string;
+  phoneNumber: string;
+  countryName: string;
+  countryFlag: string;
+  serviceName: string;
+  cost: number;
+  status: ActiveVirtualNumber['status'];
+  smsCode: string | null;
+  createdAt: number;
+}
+
