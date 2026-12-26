@@ -183,7 +183,7 @@ python bot.py`}
             </div>
 
             <div className="space-y-3 text-xs text-slate-300">
-              <p>1. قم بتنزيل ملف الـ ZIP بالضغط على الزر الأخضر أعلى الصفحة وفك الضغط عنه.</p>
+              <p>1. قم بتنزيل ملف الـ ZIP بالضغط على زر "تحميل الملفات" أعلى الصفحة وفك الضغط عنه.</p>
               <p>2. تأكد من تثبيت بايثون من الموقع الرسمي <a href="https://python.org" target="_blank" rel="noreferrer" className="text-cyan-400 underline">python.org</a> مع تفعيل خيار <strong>Add Python to PATH</strong>.</p>
               <p>3. اضغط مرتين على ملف <strong>run.bat</strong> وسيقوم تلقائياً بتثبيت الحزم وتشغيل البوت فوراً!</p>
             </div>

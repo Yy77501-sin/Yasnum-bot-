@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { 
-  FileCode, Copy, Check, Download, Search, FileText, 
+  FileCode, Copy, Check, Download,
   Terminal, Settings, BookOpen, Layers, Sparkles
 } from 'lucide-react';
 import { BOT_FILES } from '../data/botFiles';
-import { BotConfig, CodeFile } from '../types';
+import { BotConfig } from '../types';
 import { downloadBotZip } from '../utils/zipGenerator';
 
 interface CodeViewerProps {
@@ -14,7 +14,6 @@ interface CodeViewerProps {
 export const CodeViewer: React.FC<CodeViewerProps> = ({ config }) => {
   const [selectedFileName, setSelectedFileName] = useState<string>('bot.py');
   const [copied, setCopied] = useState<boolean>(false);
-  const [searchQuery, setSearchQuery] = useState<string>('');
   const [isDownloadingAll, setIsDownloadingAll] = useState<boolean>(false);
 
   const activeFile = BOT_FILES.find((f) => f.name === selectedFileName) || BOT_FILES[0];
